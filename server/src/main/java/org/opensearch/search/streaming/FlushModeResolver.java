@@ -132,18 +132,30 @@ public final class FlushModeResolver {
     }
 
     private static boolean isTopLevelStreamable(AggregationBuilder agg) {
-        if (!(agg instanceof TermsAggregationBuilder)) {
-            return false;
+        if (agg instanceof TermsAggregationBuilder) {
+            Collection<AggregationBuilder> subAggs = agg.getSubAggregations();
+            for (AggregationBuilder subAgg : subAggs) {
+                if (!isSubAggregationStreamable(subAgg)) {
+                    return false;
+                }
+            }
+            return true;
         }
 
-        // Check sub-aggregations
-        Collection<AggregationBuilder> subAggs = agg.getSubAggregations();
-        for (AggregationBuilder subAgg : subAggs) {
-            if (!isSubAggregationStreamable(subAgg)) {
+        if (agg instanceof StreamableAggregationBuilder streamable) {
+            if (!streamable.supportsStreaming()) {
                 return false;
             }
+            Collection<AggregationBuilder> subAggs = agg.getSubAggregations();
+            for (AggregationBuilder subAgg : subAggs) {
+                if (!isSubAggregationStreamable(subAgg) && !(subAgg instanceof StreamableAggregationBuilder s && s.supportsStreaming())) {
+                    return false;
+                }
+            }
+            return true;
         }
-        return true;
+
+        return false;
     }
 
     private static boolean isSubAggregationStreamable(AggregationBuilder agg) {
